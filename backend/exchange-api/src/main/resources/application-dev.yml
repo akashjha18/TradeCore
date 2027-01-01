@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:change_me_local_only}}
+  jpa:
+    show-sql: false
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.tradecore: DEBUG
+    org.flywaydb: INFO
+
+tradecore:
+  system:
+    environment: development
