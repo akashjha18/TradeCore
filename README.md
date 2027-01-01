@@ -159,14 +159,14 @@ set +a
 
 ### Build & Run Backend
 
-> **Clean checkout note:** Always pass `-am` (`--also-make`) when running `exchange-api` via Maven so the `matching-engine` module is built in the same reactor.
+> **Multi-module note:** Do **not** run `.\mvnw.cmd -pl exchange-api -am spring-boot:run` — Maven attempts to execute `spring-boot:run` against the parent POM and pure-Java `matching-engine` module and fails (`Unable to find a suitable main class`). Always package the reactor first and run the executable `exchange-api` JAR.
 
 ```powershell
 # Windows PowerShell
 cd backend
 .\mvnw.cmd --version
 .\mvnw.cmd clean verify
-.\mvnw.cmd -pl exchange-api -am spring-boot:run
+java -jar exchange-api\target\exchange-api-0.1.0-SNAPSHOT.jar
 ```
 
 ```bash
@@ -174,13 +174,15 @@ cd backend
 cd backend
 ./mvnw --version
 ./mvnw clean verify
-./mvnw -pl exchange-api -am spring-boot:run
+java -jar exchange-api/target/exchange-api-0.1.0-SNAPSHOT.jar
 ```
 
-If another local process already occupies port `8080`, override `SERVER_PORT` (and update `NEXT_PUBLIC_API_BASE_URL` in `frontend/` to match):
+If another local process already occupies port `8080`, override `SERVER_PORT` (and set `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local` to match):
 ```powershell
 $env:SERVER_PORT = "8081"
 ```
+
+> **Windows PATH note:** If JDK 17 remains on Machine `PATH` (preserved intentionally), new PowerShell terminals may resolve `java` to JDK 17 unless you prepend `$env:JAVA_HOME\bin` in the session. The Maven Wrapper (`.\mvnw.cmd`) reads `JAVA_HOME` directly and automatically uses JDK 21.
 
 ---
 
@@ -246,7 +248,7 @@ All other endpoints are protected by default and return `401 Unauthorized` as RF
 - **`release version 21 not supported`:** Ensure `JAVA_HOME` points to JDK 21 LTS and re-run `.\mvnw.cmd --version`.
 - **Port `5432` already in use:** Use Mode A (native PG 18) or start Docker Compose with `POSTGRES_HOST_PORT=5433`.
 - **Port `8080` already in use:** Check `Get-NetTCPConnection -LocalPort 8080`, then launch with `$env:SERVER_PORT = "8081"` (do not terminate unrelated system services).
-- **`Could not find artifact com.tradecore:matching-engine`:** Use `.\mvnw.cmd -pl exchange-api -am spring-boot:run` from `backend/`.
+- **`Unable to find a suitable main class` on `spring-boot:run`:** Do not pass `-am` with `spring-boot:run`. Run `.\mvnw.cmd clean verify` then `java -jar exchange-api\target\exchange-api-0.1.0-SNAPSHOT.jar` from `backend/`.
 - **Frontend shows `API OFFLINE`:** Ensure `exchange-api` is running, CORS allows `http://localhost:3000`, and `NEXT_PUBLIC_API_BASE_URL` matches `SERVER_PORT`.
 - **Flyway unsupported database warning on PostgreSQL 18:** Spring Boot `3.5.16` bundles Flyway `11.7.2`. If native PostgreSQL 18 reports an unsupported version error upon live connection, bump Flyway to the smallest PostgreSQL 18-compatible release in `backend/pom.xml` and re-verify in CI.
 
