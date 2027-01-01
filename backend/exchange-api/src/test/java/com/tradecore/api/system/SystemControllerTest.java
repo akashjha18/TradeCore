@@ -45,7 +45,11 @@ class SystemControllerTest {
                 .andExpect(jsonPath("$.environment").value("test"))
                 .andExpect(jsonPath("$.databaseStatus").value("UP"))
                 .andExpect(jsonPath("$.matchingEngineStatus").value("FOUNDATION_ONLY"))
-                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.url").doesNotExist())
+                .andExpect(jsonPath("$.username").doesNotExist())
+                .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 
     @Test
