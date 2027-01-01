@@ -8,33 +8,21 @@ TradeCore is a simulated electronic stock exchange and trading platform engineer
 
 ---
 
-## Current Status — Phase 01 (Foundation & Engineering Architecture)
+## Current Status — Phase 01.5 (Foundation Stabilization & Verification)
 
-This repository currently contains the **Phase 01 foundation** only. Matching algorithms, authentication, wallets, ledger posting, order execution, and WebSocket market streaming are intentionally **not implemented yet**.
+TradeCore's Phase 01 foundation is in place and verified in GitHub Actions CI (Java 21 + real PostgreSQL 17 Testcontainers). Matching algorithms, authentication, wallets, ledger posting, order execution, and WebSocket market streaming are intentionally **not implemented yet**.
 
 | Component | Status |
 |---|---|
 | Monorepo structure & environment configuration | Implemented |
-| `backend/matching-engine` (pure Java 21 module boundary, zero Spring/JPA deps) | Implemented (metadata boundary only) |
-| `backend/exchange-api` (Spring Boot 3.5.16 shell, Security defaults, Problem Details, Correlation IDs, CORS, OpenAPI, Actuator) | Implemented |
-| PostgreSQL datasource & Flyway baseline migration (`V1__baseline_schema_metadata.sql`) | Implemented |
-| `frontend/` (Next.js App Router, strict TypeScript, institutional dark UI shell, live API status) | Implemented |
-| Docker Compose (PostgreSQL default; Redis & Kafka KRaft behind optional profiles) | Implemented |
-| GitHub Actions CI workflow (backend & frontend verification) | Implemented |
+| `backend/matching-engine` (pure Java 21 module boundary, zero Spring/JPA deps) | Implemented (boundary only) |
+| `backend/exchange-api` (Spring Boot 3.5.16, Security defaults, Problem Details, Correlation IDs, CORS, OpenAPI, Actuator) | Implemented |
+| PostgreSQL datasource & Flyway baseline migration (`V1__baseline_schema_metadata.sql`) | Implemented (CI-verified on PG 17) |
+| `frontend/` (Next.js 15.5.31 App Router, strict TypeScript, dark terminal shell, live API status) | Implemented (`npm audit`: 0 vulnerabilities) |
+| Docker Compose (PostgreSQL 17 default; Redis & Kafka KRaft behind optional profiles) | Implemented |
+| GitHub Actions CI (Java 21, non-skippable Testcontainers check, Compose validation, frontend checks) | Implemented |
 | Architecture, database, matching-engine docs & ADRs | Implemented |
 | Auth, wallets, double-entry ledger, order matching, WebSockets, Kafka/Redis | Planned (Phases 02–08) |
-
----
-
-## Problem Statement & Engineering Objectives
-
-Most trading portfolio projects are basic CRUD wrappers around mock price feeds using floating-point arithmetic. TradeCore is designed to solve real financial engineering problems:
-
-- **Deterministic Matching:** Single-writer per-instrument execution lanes delivering reproducible FIFO price-time priority and replayable event logs.
-- **Exact Financial Arithmetic:** Zero `float` or `double`. `BigDecimal` / `NUMERIC(20, 6)` at API and persistence boundaries; integer price ticks and lots inside the matching core.
-- **Authoritative Double-Entry Ledger:** PostgreSQL as the sole source of truth for balances, reservations, trades, and positions. Redis and Kafka are never authoritative for financial state.
-- **Pragmatic Modular Monolith:** Strict compile-time isolation for `matching-engine` and clean internal module boundaries allowing gradual extraction into independent services later.
-- **Defense in Depth:** Default-deny Spring Security, restricted Actuator exposure, sanitized correlation IDs, RFC 9457 Problem Details error handling, and append-only audit design.
 
 ---
 
@@ -55,8 +43,7 @@ Optional Future Infrastructure (Docker Compose Profiles):
   └── Apache Kafka 3.9 KRaft (event streaming via Transactional Outbox)
 ```
 
-Detailed documentation lives under [`docs/`](docs/):
-
+Detailed documentation under [`docs/`](docs/):
 - [`docs/architecture/SYSTEM_DESIGN.md`](docs/architecture/SYSTEM_DESIGN.md)
 - [`docs/architecture/MATCHING_ENGINE_DESIGN.md`](docs/architecture/MATCHING_ENGINE_DESIGN.md)
 - [`docs/architecture/ORDER_LIFECYCLE.md`](docs/architecture/ORDER_LIFECYCLE.md)
@@ -70,17 +57,18 @@ Detailed documentation lives under [`docs/`](docs/):
 
 ## Technology Stack
 
-### Backend (Active in Phase 01)
-- Java 21 LTS · Spring Boot `3.5.16` · Maven Wrapper (`3.3.2` / Maven `3.9.16`)
+### Backend
+- Java 21 LTS · Spring Boot `3.5.16` · Apache Maven Wrapper `3.3.2` (Maven `3.9.16`)
 - Spring Web · Spring Security `6.5.11` · Spring Data JPA / Hibernate `6.6.53.Final`
 - Bean Validation · Spring Boot Actuator · Spring WebSocket (starter included for Phase 06)
-- PostgreSQL driver `42.7.11` · Flyway `11.7.2` · SpringDoc OpenAPI `2.10.3`
+- PostgreSQL JDBC `42.7.11` · Flyway `11.7.2` · SpringDoc OpenAPI `2.10.3`
 - JUnit Jupiter `5.12.2` · Mockito `5.17.0` · Testcontainers `1.21.4`
 
-### Frontend (Active in Phase 01)
+### Frontend
 - Next.js `15.5.31` (App Router) · React `19.1.1` · TypeScript `5.9.3` (strict)
-- Tailwind CSS `4.3.5` · shadcn/ui primitives (`class-variance-authority`, `clsx`, `tailwind-merge`)
-- Lucide React · TanStack Query · Zustand · Zod
+- Tailwind CSS `4.3.5` · shadcn/ui primitives · Lucide React
+- TanStack Query `5.90.5` · Zustand `5.0.8` · Zod `4.6.7`
+- `postcss` pinned to `8.5.35` via `overrides` to resolve upstream CVEs in Next 15's bundled copy.
 
 ### Planned Stack (Added When Needed)
 - TradingView Lightweight Charts & React Hook Form (Phases 05–06)
@@ -89,119 +77,134 @@ Detailed documentation lives under [`docs/`](docs/):
 
 ---
 
-## Repository Structure
-
-```text
-TradeCore/
-├── backend/
-│   ├── pom.xml                       # Parent POM (Java 21, Spring Boot 3.5.16)
-│   ├── mvnw / mvnw.cmd               # Apache Maven Wrapper
-│   ├── .mvn/wrapper/
-│   ├── matching-engine/              # Pure Java 21 module (zero framework deps)
-│   └── exchange-api/                 # Spring Boot modular monolith API
-├── frontend/                         # Next.js App Router + strict TypeScript UI
-├── infrastructure/
-│   └── docker/                       # Container infrastructure notes
-├── docs/
-│   ├── architecture/
-│   ├── adr/
-│   ├── database/
-│   └── api/
-├── scripts/                          # Cross-platform environment check scripts
-├── .github/workflows/ci.yml          # GitHub Actions CI (backend + frontend)
-├── docker-compose.yml                # PostgreSQL default; Redis/Kafka profiles
-├── .env.example                      # Safe local development variable template
-├── .editorconfig
-└── .gitignore
-```
-
----
-
 ## Local Setup
 
 ### Prerequisites
 
-- **JDK 21 LTS** (required to compile and run `backend/`)
-- **Node.js 20+** and **npm** (for `frontend/`)
-- **Docker & Docker Compose** (recommended for PostgreSQL; optional if running a local PostgreSQL 17/18 instance)
-- **Git**
+1. **Java 21 LTS (Eclipse Temurin recommended)**
+   On Windows (requires approval/elevation if installing system-wide):
+   ```powershell
+   winget install --id EclipseAdoptium.Temurin.21.JDK -e
+   ```
+   Configure `JAVA_HOME` for the current PowerShell session (does not modify global settings):
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.x.x-hotspot"
+   $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+   java -version
+   javac -version
+   ```
+2. **Node.js 20+** and **npm**
+3. **PostgreSQL** — choose **Mode A (Native PG 18)** or **Mode B (Docker PG 17)** below.
+4. **Docker Desktop** (optional on Windows; requires WSL 2 + hardware virtualization) — needed for Compose and local Testcontainers runs.
 
-Run the environment check script first:
+Verify local tooling:
+```powershell
+.\scripts\check-env.ps1   # Windows PowerShell
+bash scripts/check-env.sh # Linux / macOS
+```
+
+---
+
+### Database Setup (Choose Mode A or Mode B)
+
+#### Mode A — Native PostgreSQL 18 (Recommended if PG 18 is Already Running)
+Do **not** use the `postgres` superuser account as the application runtime user. Run [`scripts/setup-tradecore-db.sql`](scripts/setup-tradecore-db.sql) interactively via `psql` or pgAdmin using a strong local password to create:
+- Restricted role `tradecore_user` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`)
+- Dedicated database `tradecore` owned by `tradecore_user`
+
+#### Mode B — Containerized PostgreSQL 17 (Docker Compose)
+If native PostgreSQL is already bound to port `5432`, map the container to host port `5433` to avoid port conflicts:
 
 ```powershell
 # Windows PowerShell
-.\scripts\check-env.ps1
-```
-
-```bash
-# Linux / macOS
-bash scripts/check-env.sh
-```
-
-### 1. Environment Configuration
-
-Copy the template and replace placeholder local passwords (never commit `.env`):
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-```bash
-# Linux / macOS
-cp .env.example .env
-```
-
-### 2. Start PostgreSQL
-
-```powershell
-# Windows PowerShell (PostgreSQL only — default Phase 01 service)
-docker compose up -d
-docker compose ps
-
-# Optional future profiles (not needed in Phase 01)
-docker compose --profile redis up -d
-docker compose --profile kafka up -d
-```
-
-```bash
-# Linux / macOS
+$env:POSTGRES_HOST_PORT = "5433"
+docker compose config --quiet
 docker compose up -d
 docker compose ps
 ```
 
-### 3. Build & Run Backend
+```bash
+# Linux / macOS
+POSTGRES_HOST_PORT=5433 docker compose config --quiet
+POSTGRES_HOST_PORT=5433 docker compose up -d
+docker compose ps
+```
+
+*(Redis and Kafka remain behind optional profiles: `--profile redis` and `--profile kafka`.)*
+
+---
+
+### Environment Variable Loading
+
+> **Important:** Spring Boot does **not** automatically read a root-level `.env` file.
+
+Copy `.env.example` to `.env`, replace placeholder passwords (never commit `.env`), and load the variables into your shell before starting `exchange-api`:
+
+```powershell
+# Windows PowerShell — load .env into current session
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^\s*#' } | ForEach-Object {
+    $k, $v = $_ -split '=', 2
+    [System.Environment]::SetEnvironmentVariable($k.Trim(), $v.Trim(), 'Process')
+}
+```
+
+```bash
+# Linux / macOS
+set -a
+source .env
+set +a
+```
+
+---
+
+### Build & Run Backend
+
+> **Clean checkout note:** Always pass `-am` (`--also-make`) when running `exchange-api` via Maven so the `matching-engine` module is built in the same reactor.
 
 ```powershell
 # Windows PowerShell
 cd backend
-.\mvnw.cmd verify
-.\mvnw.cmd -pl exchange-api spring-boot:run
+.\mvnw.cmd --version
+.\mvnw.cmd clean verify
+.\mvnw.cmd -pl exchange-api -am spring-boot:run
 ```
 
 ```bash
 # Linux / macOS
 cd backend
-./mvnw verify
-./mvnw -pl exchange-api spring-boot:run
+./mvnw --version
+./mvnw clean verify
+./mvnw -pl exchange-api -am spring-boot:run
 ```
 
-### 4. Build & Run Frontend
+If another local process already occupies port `8080`, override `SERVER_PORT` (and update `NEXT_PUBLIC_API_BASE_URL` in `frontend/` to match):
+```powershell
+$env:SERVER_PORT = "8081"
+```
+
+---
+
+### Verify Flyway Migrations
+
+After starting `exchange-api` against PostgreSQL, confirm the baseline migration ran cleanly:
+
+```sql
+SELECT installed_rank, version, description, success
+FROM flyway_schema_history
+ORDER BY installed_rank;
+
+SELECT * FROM system_schema_info;
+```
+
+Restarting `exchange-api` must **not** re-execute `V1__baseline_schema_metadata.sql`.
+
+---
+
+### Build & Run Frontend
 
 ```powershell
-# Windows PowerShell
 cd frontend
-npm install
-npm run typecheck
-npm run lint
-npm run build
-npm run dev
-```
-
-```bash
-# Linux / macOS
-cd frontend
-npm install
+npm ci
 npm run typecheck
 npm run lint
 npm run build
@@ -212,10 +215,10 @@ npm run dev
 
 ## Available Endpoints & Routes
 
-### Backend (`http://localhost:8080`)
+### Backend (`http://localhost:8080` or custom `SERVER_PORT`)
 - `GET /api/v1/system/status` — Safe service, DB, and matching-engine status
 - `GET /api/v1/system/version` — Application and matching-engine boundary metadata
-- `GET /actuator/health` — Public health probe (details hidden)
+- `GET /actuator/health` — Public health probe (`show-details: never`)
 - `GET /swagger-ui.html` — OpenAPI UI (`dev` profile only)
 
 All other endpoints are protected by default and return `401 Unauthorized` as RFC 9457 Problem Details.
@@ -228,17 +231,29 @@ All other endpoints are protected by default and return `401 Unauthorized` as RF
 
 ## Testing Instructions
 
-- **Backend unit & slice tests:** `.\mvnw.cmd verify` (Windows) or `./mvnw verify` (Linux/macOS).
-  - `matching-engine` tests verify metadata immutability and assert Spring is absent from the classpath.
-  - `exchange-api` tests cover `/api/v1/system/status`, `/api/v1/system/version`, correlation ID sanitization, default-deny security (`401`), CORS allowlist, and Problem Details error sanitization.
-  - `PostgresFlywayIntegrationTest` uses Testcontainers (`@Testcontainers(disabledWithoutDocker = true)`) and executes automatically when Docker is available.
-- **Frontend checks:** `npm run typecheck`, `npm run lint`, `npm run build` inside `frontend/`.
+- **Backend unit & slice tests:** `.\mvnw.cmd clean verify` (requires JDK 21 LTS).
+  - `matching-engine` verifies metadata immutability and asserts Spring is absent from the classpath.
+  - `exchange-api` covers `/api/v1/system/status` (including no leaked secret keys), `/api/v1/system/version`, correlation ID sanitization, default-deny `401`, CORS allowlist, and Problem Details error sanitization.
+- **PostgreSQL / Flyway Testcontainers test (`PostgresFlywayIntegrationTest`):**
+  - Uses `@Testcontainers(disabledWithoutDocker = true)` so local Docker-less workstations do not crash.
+  - GitHub Actions CI explicitly asserts `skipped="0"` on the Surefire XML report so integration tests can never silently pass by skipping.
+- **Frontend checks:** `npm ci`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm audit`.
 
 ---
 
-## Known Limitations (Phase 01)
+## Troubleshooting
+
+- **`release version 21 not supported`:** Ensure `JAVA_HOME` points to JDK 21 LTS and re-run `.\mvnw.cmd --version`.
+- **Port `5432` already in use:** Use Mode A (native PG 18) or start Docker Compose with `POSTGRES_HOST_PORT=5433`.
+- **Port `8080` already in use:** Check `Get-NetTCPConnection -LocalPort 8080`, then launch with `$env:SERVER_PORT = "8081"` (do not terminate unrelated system services).
+- **`Could not find artifact com.tradecore:matching-engine`:** Use `.\mvnw.cmd -pl exchange-api -am spring-boot:run` from `backend/`.
+- **Frontend shows `API OFFLINE`:** Ensure `exchange-api` is running, CORS allows `http://localhost:3000`, and `NEXT_PUBLIC_API_BASE_URL` matches `SERVER_PORT`.
+- **Flyway unsupported database warning on PostgreSQL 18:** Spring Boot `3.5.16` bundles Flyway `11.7.2`. If native PostgreSQL 18 reports an unsupported version error upon live connection, bump Flyway to the smallest PostgreSQL 18-compatible release in `backend/pom.xml` and re-verify in CI.
+
+---
+
+## Known Limitations
 
 - No authentication, user accounts, virtual wallets, order matching algorithms, trades, or WebSocket feeds are implemented yet.
 - Protected endpoints reject anonymous calls with `401 Unauthorized` until Phase 02 introduces identity/authentication.
-- No production deployment manifests or Dockerfiles for the application services are included yet.
 - TradeCore is a portfolio/learning engineering project and is not production-hardened or licensed for real-money trading.
