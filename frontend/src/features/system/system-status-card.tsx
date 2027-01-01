@@ -48,9 +48,9 @@ export function SystemStatusCard() {
       </div>
 
       <div className="divide-y divide-border-subtle">
-        <div className="flex items-center justify-between px-4 py-2.5 text-xs">
-          <span className="text-muted">Endpoint</span>
-          <span className="font-mono text-[11px] text-foreground">
+        <div className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <span className="shrink-0 text-muted">Endpoint</span>
+          <span className="break-all font-mono text-[11px] text-foreground sm:text-right">
             {getApiBaseUrl()}/api/v1/system/status
           </span>
         </div>
@@ -123,7 +123,8 @@ export function SystemStatusCard() {
           {statusQuery.error instanceof Error
             ? statusQuery.error.message
             : "Unable to connect to the backend API."}{" "}
-          Start <code className="font-mono text-red-200">exchange-api</code> on port 8080 and retry.
+          Start <code className="font-mono text-red-200">exchange-api</code> at{" "}
+          <code className="font-mono text-red-200">{getApiBaseUrl()}</code> and retry.
         </div>
       ) : null}
     </section>
